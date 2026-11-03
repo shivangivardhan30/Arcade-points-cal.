@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ProfileInput } from '../components/ProfileInput';
 import { LoadingState } from '../components/LoadingState';
 import { HeroSection } from '../components/HeroSection';
@@ -10,7 +10,8 @@ import { BadgeTracker } from '../components/BadgeTracker';
 import { FacilitatorProgress } from '../components/FacilitatorProgress';
 import { NextActions } from '../components/NextActions';
 import { Timeline } from '../components/Timeline';
-import { DevDebugPanel } from '../components/DevDebugPanel';
+import { PreCalcGuide } from '../components/PreCalcGuide';
+import { IncompleteBadges } from '../components/IncompleteBadges';
 import { HowItWorks } from '../components/HowItWorks';
 import { FAQ } from '../components/FAQ';
 import { About } from '../components/About';
@@ -18,13 +19,29 @@ import { Footer } from '../components/Footer';
 
 import { fetchProfileData } from '../services/profileService';
 import { calculateArcadeMetrics } from '../services/calculatorService';
-import { User, Cloud } from 'lucide-react';
+import { Cloud, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export const Home = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [metrics, setMetrics] = useState(null);
+
+  // Auto-restore cached profile on mount if present
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem('active_arcade_profile');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        const calculated = calculateArcadeMetrics(parsed);
+        if (calculated) {
+          setMetrics(calculated);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load cached profile:', e);
+    }
+  }, []);
 
   const handleCalculate = async (profileUrl) => {
     setLoading(true);
@@ -34,9 +51,14 @@ export const Home = () => {
       const profileData = await fetchProfileData(profileUrl);
       const calculatedMetrics = calculateArcadeMetrics(profileData);
       setMetrics(calculatedMetrics);
+      // Persist active profile for dashboard and session continuity
+      localStorage.setItem('active_arcade_profile', JSON.stringify(profileData));
     } catch (err) {
       console.error(err);
-      setError(err.message || 'Unable to calculate your Arcade points. Your Google Skills Boost profile could not be read. Please make sure your profile is public and try again.');
+      setError(
+        err.message ||
+          'Unable to calculate your Arcade points. Your Google Skills Boost profile could not be read. Please make sure your profile is public and try again.'
+      );
       setMetrics(null);
     } finally {
       setLoading(false);
@@ -46,27 +68,27 @@ export const Home = () => {
   const handleReset = () => {
     setMetrics(null);
     setError('');
+    localStorage.removeItem('active_arcade_profile');
   };
 
   return (
     <div className="space-y-12">
-      
       {/* HERO INPUT SECTION */}
-      <section className="text-center py-6 sm:py-12 space-y-6 max-w-4xl mx-auto relative">
+      <section className="text-center py-4 sm:py-8 space-y-5 max-w-4xl mx-auto relative">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#4285F4]/30 bg-[#4285F4]/10 text-[#4285F4] text-xs font-bold uppercase tracking-wider shadow-sm"
         >
           <Cloud className="w-4 h-4 text-[#4285F4]" />
-          <span>Google Cloud Arcade • Progress Tracker</span>
+          <span>Google Cloud Arcade • Points Calculator & Tools</span>
         </motion.div>
 
         <motion.h1
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="text-4xl sm:text-6xl font-black text-[#E6EAF2] tracking-tight leading-[1.1]"
+          className="text-3xl sm:text-5xl font-black text-[#E6EAF2] tracking-tight leading-[1.15]"
         >
           GOOGLE CLOUD ARCADE <br />
           <span className="text-[#4285F4]">POINTS CALCULATOR</span>
@@ -76,13 +98,13 @@ export const Home = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="text-sm sm:text-base text-[#94A3B8] max-w-2xl mx-auto font-medium leading-relaxed"
+          className="text-xs sm:text-sm text-[#94A3B8] max-w-2xl mx-auto font-medium leading-relaxed"
         >
-          Track your Arcade points, badge breakdown, cohort milestones, and next goal standings in one place.
+          Calculate your official Google Cloud Arcade points, analyze skill badge breakdowns, track facilitator cohort milestones, and review swag rewards eligibility.
         </motion.p>
 
-        {/* Calculator Input */}
-        <div id="calculator" className="pt-4">
+        {/* Calculator Input Box */}
+        <div id="calculator" className="pt-2">
           <ProfileInput
             onCalculate={handleCalculate}
             loading={loading}
@@ -97,7 +119,7 @@ export const Home = () => {
       {/* LOADING STATE */}
       {loading && <LoadingState />}
 
-      {/* RESULTS DASHBOARD */}
+      {/* CALCULATED RESULTS DASHBOARD */}
       <AnimatePresence>
         {metrics && !loading && (
           <motion.section
@@ -116,7 +138,7 @@ export const Home = () => {
               onReset={handleReset}
             />
 
-            {/* 1. Summary Cards */}
+            {/* 1. Summary Cards (Skill Badges, Game Badges, Bonus, Current Tier) */}
             <SummaryCards metrics={metrics} />
 
             {/* 2. Points Breakdown & Next Goal Grid */}
@@ -125,49 +147,43 @@ export const Home = () => {
               <NextGoalCard metrics={metrics} />
             </div>
 
-            {/* 3. Tier Progress & Badge Tracker Grid */}
+            {/* 3. Tier Progress & Facilitator Progress Grid */}
             <div id="milestones" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <TierProgress metrics={metrics} />
+              <FacilitatorProgress metrics={metrics} />
+            </div>
+
+            {/* 4. Earned Badges Tracker */}
+            <div id="badges">
               <BadgeTracker metrics={metrics} />
             </div>
 
-            {/* 4. Facilitator Progress & What Should I Do Next */}
+            {/* 5. Incomplete / Recommended Arcade Badges */}
+            <IncompleteBadges earnedBadges={metrics.badges || []} />
+
+            {/* 6. Actionable Next Steps & Timeline */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <FacilitatorProgress metrics={metrics} />
               <NextActions metrics={metrics} />
+              <Timeline metrics={metrics} />
             </div>
-
-            {/* 5. Achievement Timeline */}
-            <Timeline metrics={metrics} />
-
           </motion.section>
         )}
       </AnimatePresence>
 
-      {/* EMPTY STATE (Before calculation) */}
+      {/* PRE-CALCULATION EDUCATIONAL GUIDES (When no profile evaluated yet) */}
       {!metrics && !loading && (
-        <div className="app-card p-10 text-center space-y-3 max-w-2xl mx-auto my-8">
-          <User className="w-10 h-10 text-[#4285F4]/60 mx-auto" />
-          <h3 className="text-base font-extrabold text-[#E6EAF2]">
-            No Profile Evaluated Yet
-          </h3>
-          <p className="text-xs text-[#94A3B8] font-medium">
-            Enter your Google Skills Boost profile URL above to see your Arcade progress, calculated points, and tier standings.
-          </p>
+        <div className="space-y-12">
+          <PreCalcGuide />
+          <HowItWorks />
         </div>
       )}
 
-      {/* INFORMATION SECTIONS */}
-      <HowItWorks />
+      {/* COMMON INFORMATION SECTIONS */}
       <FAQ />
       <About />
 
-      {/* Footer */}
+      {/* FOOTER */}
       <Footer />
-
-      {/* Dev-only Debug Panel */}
-      <DevDebugPanel metrics={metrics} />
-
     </div>
   );
 };

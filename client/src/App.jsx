@@ -72,6 +72,7 @@ const DashboardLayout = () => {
         <Routes>
           {/* Public Pages */}
           <Route path="" element={<Home />} />
+          <Route path="calculator" element={<Home />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="milestones" element={<Milestones />} />
           <Route path="arcade-facilitator" element={<Milestones />} />

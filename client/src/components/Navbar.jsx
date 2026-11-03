@@ -8,7 +8,7 @@ export const Navbar = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const navLinks = [
-    { label: 'Home', path: '/' },
+    { label: 'Calculator', path: '/calculator' },
     { label: 'Dashboard', path: '/dashboard' },
     { label: 'Milestones', path: '/milestones' },
     { label: 'Leaderboard', path: '/leaderboard' },

@@ -10,10 +10,13 @@ export const PointsBreakdown = ({ metrics }) => {
     skillBadgesCount,
     gamePoints,
     skillPoints,
+    basePoints,
     bonusPoints,
     totalPoints,
     isVerified
   } = metrics;
+
+  const calculatedBase = basePoints !== undefined ? basePoints : Number((gamePoints + skillPoints).toFixed(1));
 
   return (
     <div className="app-card p-6 space-y-5">
@@ -94,13 +97,21 @@ export const PointsBreakdown = ({ metrics }) => {
         </div>
 
         {/* TOTAL SCORE */}
-        <div className="flex items-center justify-between p-4 rounded-xl bg-[#4285F4]/10 border border-[#4285F4]/30 pt-3">
-          <span className="font-bold text-xs uppercase tracking-wider text-[#E6EAF2]">
-            TOTAL SCORE
-          </span>
-          <span className="font-extrabold text-[#4285F4] text-base sm:text-lg">
-            {totalPoints} POINTS
-          </span>
+        <div className="p-4 rounded-xl bg-[#4285F4]/10 border border-[#4285F4]/30 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs uppercase tracking-wider text-[#E6EAF2]">
+              TOTAL ARCADE POINTS
+            </span>
+            <span className="font-extrabold text-[#4285F4] text-base sm:text-lg">
+              {totalPoints} PTS
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+            <span>Base Badges: {calculatedBase} pts</span>
+            {bonusPoints > 0 && (
+              <span className="text-[#34A853] font-semibold">+ {bonusPoints} Facilitator Bonus</span>
+            )}
+          </div>
         </div>
 
       </div>

@@ -1,6 +1,6 @@
-import { POINT_RULES } from '../config/pointsRules';
-import { TIERS } from '../config/tiers';
-import { FACILITATOR_MILESTONES, BONUS_TASK_RULE } from '../config/facilitatorRules';
+import { POINT_RULES } from '../config/pointsRules.js';
+import { TIERS } from '../config/tiers.js';
+import { FACILITATOR_MILESTONES, BONUS_TASK_RULE } from '../config/facilitatorRules.js';
 
 /**
  * Calculates complete Arcade metrics from parsed profile data.
@@ -15,45 +15,66 @@ export const calculateArcadeMetrics = (profile) => {
 
   let gameBadgesCount = 0;
   let skillBadgesCount = 0;
+  let triviaBadgesCount = 0;
 
-  // Calculate directly from badges list if available for 100% accuracy
+  // 1. Calculate from badges list if available, prioritizing category and specific structural markers
   if (Array.isArray(profile.badges) && profile.badges.length > 0) {
     profile.badges.forEach((b) => {
-      const cat = (b.category || '').toLowerCase();
-      const title = (b.title || '').toLowerCase();
+      const cat = (b.category || '').toLowerCase().trim();
+      const title = (b.title || '').toLowerCase().trim();
 
-      const isGame = cat.includes('game') || 
-                     cat.includes('trivia') || 
-                     title.includes('level') || 
-                     title.includes('trivia') || 
-                     title.includes('monitored') || 
-                     title.includes('arcade') || 
-                     title.includes('speed run') || 
-                     title.includes('basecamp');
+      // Check Skill Badge first (strict priority)
+      const isSkill = cat === 'skill badge' || 
+                      cat.includes('skill') || 
+                      title.includes('skill badge');
 
-      const isSkill = cat.includes('skill') || title.includes('skill badge');
+      // Check Trivia Badge (subset of Game Badges)
+      const isTrivia = !isSkill && (cat.includes('trivia') || title.includes('trivia'));
 
-      if (isGame) {
-        gameBadgesCount++;
-      } else if (isSkill) {
+      // Check Game Badge (Level N, Speedrun, Basecamp, Trivia, Game Badge)
+      const isGame = !isSkill && (
+        isTrivia ||
+        cat === 'game badge' || 
+        cat.includes('game') || 
+        /\blevel\s*\d/i.test(title) || 
+        title.includes('speed run') || 
+        title.includes('speedrun') || 
+        title.includes('base camp') || 
+        title.includes('basecamp')
+      );
+
+      if (isSkill) {
         skillBadgesCount++;
+      } else if (isGame) {
+        gameBadgesCount++;
+        if (isTrivia) triviaBadgesCount++;
       }
     });
-  } else {
-    // Fallback to provided numeric counts if badges array isn't populated
-    const rawGame = parseInt(profile.gameBadgesCount) || 0;
-    const rawTrivia = parseInt(profile.triviaBadgesCount) || 0;
-    const rawSkill = parseInt(profile.skillBadgesCount || profile.badgesCount) || 0;
-
-    gameBadgesCount = Math.max(0, rawGame > rawTrivia ? rawGame : rawGame + rawTrivia);
-    skillBadgesCount = Math.max(0, rawSkill);
   }
 
-  // 1. Calculate points from categories
-  const gamePoints = gameBadgesCount * POINT_RULES.GAME_BADGE;
-  const skillPoints = skillBadgesCount * POINT_RULES.SKILL_BADGE;
+  // Ensure counts are not undercounted if server already parsed more badges from DOM/API
+  if (profile.skillBadgesCount !== undefined) {
+    skillBadgesCount = Math.max(skillBadgesCount, parseInt(profile.skillBadgesCount, 10) || 0);
+  } else if (profile.badgesCount !== undefined) {
+    skillBadgesCount = Math.max(skillBadgesCount, parseInt(profile.badgesCount, 10) || 0);
+  }
 
-  // 2. Evaluate Non-Cumulative Facilitator Milestones
+  if (profile.gameBadgesCount !== undefined) {
+    gameBadgesCount = Math.max(gameBadgesCount, parseInt(profile.gameBadgesCount, 10) || 0);
+  }
+
+  if (profile.triviaBadgesCount !== undefined) {
+    triviaBadgesCount = Math.max(triviaBadgesCount, parseInt(profile.triviaBadgesCount, 10) || 0);
+  }
+
+  // 2. Calculate Base Arcade Points from categories
+  // 1 Game/Trivia Badge = 1.0 Arcade Point
+  // 1 Skill Badge = 0.5 Arcade Point (2 Skill Badges = 1 Point)
+  const gamePoints = Number((gameBadgesCount * POINT_RULES.GAME_BADGE).toFixed(1));
+  const skillPoints = Number((skillBadgesCount * POINT_RULES.SKILL_BADGE).toFixed(1));
+  const baseArcadePoints = Number((gamePoints + skillPoints).toFixed(1));
+
+  // 3. Evaluate Non-Cumulative Facilitator Milestones
   let highestFacilitatorBonus = 0;
   let highestMilestone = null;
 
@@ -76,8 +97,8 @@ export const calculateArcadeMetrics = (profile) => {
   const bonusTaskEarned = profile.bonusTaskVerified ? BONUS_TASK_RULE.bonusPoints : 0;
   const totalBonusPoints = highestFacilitatorBonus + bonusTaskEarned;
 
-  // 3. Calculate Total Points
-  const totalPoints = gamePoints + skillPoints + totalBonusPoints;
+  // 4. Calculate Total Points (Base Arcade Points + Facilitator Milestone Bonus)
+  const totalPoints = Number((baseArcadePoints + totalBonusPoints).toFixed(1));
 
   // Verification Check: Ensure totalPoints equals the exact sum of breakdown components
   const isVerified = (
@@ -85,7 +106,7 @@ export const calculateArcadeMetrics = (profile) => {
     totalPoints >= 0 &&
     gameBadgesCount >= 0 &&
     skillBadgesCount >= 0 &&
-    totalPoints === (gamePoints + skillPoints + totalBonusPoints)
+    Math.abs(totalPoints - (gamePoints + skillPoints + totalBonusPoints)) < 0.001
   );
 
   // 4. Calculate Current Tier Dynamically
@@ -191,9 +212,11 @@ export const calculateArcadeMetrics = (profile) => {
 
     gameBadgesCount,
     skillBadgesCount,
+    triviaBadgesCount,
 
     gamePoints,
     skillPoints,
+    basePoints: baseArcadePoints,
     bonusPoints: totalBonusPoints,
     highestBonus: highestFacilitatorBonus,
     totalPoints,

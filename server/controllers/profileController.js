@@ -39,16 +39,34 @@ const scrapeProfile = async (req, res) => {
         totalPoints,
         swagTier: totalPoints >= 45 ? 'Champion Swag Tier' : totalPoints >= 25 ? 'Premium Swag Tier' : totalPoints >= 10 ? 'Standard Swag Tier' : 'Novice Learner',
         badges: [
-          { title: 'Google Cloud Essentials (Quest)', type: 'lab', category: 'Quest' },
+          // 8 Skill Badges (0.5 pt each = 4.0 pts)
           { title: 'Create and Manage Cloud Resources', type: 'badge', category: 'Skill Badge', earnedDate: 'May 10, 2024' },
           { title: 'Perform Foundational Infrastructure Tasks in Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Jun 02, 2024' },
-          { title: 'Baseline: Infrastructure', type: 'lab', category: 'Quest' },
-          { title: 'Arcade Trivia July 2026', type: 'badge', category: 'Game Badge', earnedDate: 'Jul 15, 2026' },
-          { title: 'Level 1: Cloud Architecture Game', type: 'badge', category: 'Game Badge', earnedDate: 'Aug 01, 2026' },
           { title: 'Build and Secure Networks in Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Aug 12, 2026' },
           { title: 'Automate Data Tasks on Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Aug 20, 2026' },
           { title: 'Deploy and Manage Cloud Applications', type: 'badge', category: 'Skill Badge', earnedDate: 'Sep 05, 2026' },
-          { title: 'Engineer Data in Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Sep 18, 2026' }
+          { title: 'Engineer Data in Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Sep 18, 2026' },
+          { title: 'Build Google Cloud Infrastructure for AWS Professionals', type: 'badge', category: 'Skill Badge', earnedDate: 'Oct 01, 2026' },
+          { title: 'Implement DevOps in Google Cloud', type: 'badge', category: 'Skill Badge', earnedDate: 'Oct 15, 2026' },
+
+          // 4 Game Badges (1.0 pt each = 4.0 pts)
+          { title: 'Level 1: Cloud Architecture Game', type: 'badge', category: 'Game Badge', earnedDate: 'Aug 01, 2026' },
+          { title: 'Level 2: Data & Machine Learning Game', type: 'badge', category: 'Game Badge', earnedDate: 'Aug 15, 2026' },
+          { title: 'Level 3: DevOps & Security Challenge', type: 'badge', category: 'Game Badge', earnedDate: 'Sep 01, 2026' },
+          { title: 'Speed Run: Kubernetes Containers', type: 'badge', category: 'Game Badge', earnedDate: 'Sep 10, 2026' },
+
+          // 3 Trivia Badges (1.0 pt each = 3.0 pts)
+          { title: 'Arcade Trivia July 2026', type: 'badge', category: 'Game Badge', earnedDate: 'Jul 15, 2026' },
+          { title: 'Arcade Trivia August 2026', type: 'badge', category: 'Game Badge', earnedDate: 'Aug 15, 2026' },
+          { title: 'Arcade Trivia September 2026', type: 'badge', category: 'Game Badge', earnedDate: 'Sep 15, 2026' },
+
+          // 6 Quests (0 pts)
+          { title: 'Google Cloud Essentials (Quest)', type: 'lab', category: 'Quest' },
+          { title: 'Baseline: Infrastructure', type: 'lab', category: 'Quest' },
+          { title: 'Baseline: Data, ML, AI', type: 'lab', category: 'Quest' },
+          { title: 'Cloud Engineering', type: 'lab', category: 'Quest' },
+          { title: 'Networking in the Google Cloud', type: 'lab', category: 'Quest' },
+          { title: 'Security in Google Cloud', type: 'lab', category: 'Quest' }
         ]
       });
     }
@@ -129,7 +147,7 @@ const scrapeProfile = async (req, res) => {
 
           const dateText = $el.find('.public-profile-badge__date, .ql-caption-1, span:contains("Earned"), span:contains("20")').text().trim() || null;
 
-          if (badgeText && badgeText.length > 2 && !badges.some(b => b.title === badgeText)) {
+          if (badgeText && badgeText.length > 2 && !badges.some(b => b.title.toLowerCase().trim() === badgeText.toLowerCase().trim())) {
             const lowerAll = fullContainerText.toLowerCase();
             const imgSrc = $el.find('img').attr('src')?.toLowerCase() || '';
             const imgAlt = $el.find('img').attr('alt')?.toLowerCase() || '';
@@ -138,20 +156,32 @@ const scrapeProfile = async (req, res) => {
             let type = 'lab';
 
             const isSkillBadge = lowerAll.includes('skill badge') ||
+                                 lowerAll.includes('skillbadge') ||
                                  imgSrc.includes('skill_badge') ||
                                  imgSrc.includes('skill-badge') ||
                                  imgSrc.includes('skillbadges') ||
-                                 imgAlt.includes('skill badge');
+                                 imgSrc.includes('completion_badge') ||
+                                 imgSrc.includes('badges/skill') ||
+                                 imgAlt.includes('skill badge') ||
+                                 imgAlt.includes('skillbadge');
+
+            const isTrivia = !isSkillBadge && (
+                              lowerAll.includes('trivia') ||
+                              imgSrc.includes('trivia') ||
+                              imgAlt.includes('trivia')
+            );
 
             const isGameBadge = !isSkillBadge && (
-                                lowerAll.includes('trivia') ||
-                                /\blevel\s*\d/.test(lowerAll) ||
+                                isTrivia ||
+                                /\blevel\s*\d/i.test(lowerAll) ||
                                 lowerAll.includes('speed run') ||
+                                lowerAll.includes('speedrun') ||
                                 lowerAll.includes('base camp') ||
                                 lowerAll.includes('basecamp') ||
                                 lowerAll.includes('game badge') ||
                                 imgSrc.includes('game_badge') ||
-                                imgSrc.includes('game-badge'));
+                                imgSrc.includes('game-badge') ||
+                                imgAlt.includes('game badge'));
 
             if (isSkillBadge) {
               category = 'Skill Badge';
@@ -161,7 +191,7 @@ const scrapeProfile = async (req, res) => {
               category = 'Game Badge';
               type = 'badge';
               gameBadgesCount++;
-              if (lowerAll.includes('trivia')) triviaBadgesCount++;
+              if (isTrivia) triviaBadgesCount++;
             } else {
               category = 'Quest';
               type = 'lab';
@@ -186,12 +216,15 @@ const scrapeProfile = async (req, res) => {
             let category = 'Quest';
             let type = 'lab';
 
-            const isSkillBadge = lowerText.includes('skill badge');
+            const isSkillBadge = lowerText.includes('skill badge') || lowerText.includes('skillbadge');
+            const isTrivia = !isSkillBadge && lowerText.includes('trivia');
             const isGameBadge = !isSkillBadge && (
-                                lowerText.includes('trivia') ||
-                                /\blevel\s*\d/.test(lowerText) ||
+                                isTrivia ||
+                                /\blevel\s*\d/i.test(lowerText) ||
                                 lowerText.includes('speed run') ||
+                                lowerText.includes('speedrun') ||
                                 lowerText.includes('base camp') ||
+                                lowerText.includes('basecamp') ||
                                 lowerText.includes('game badge'));
 
             if (isSkillBadge) {
@@ -202,14 +235,14 @@ const scrapeProfile = async (req, res) => {
               category = 'Game Badge';
               type = 'badge';
               gameBadgesCount++;
-              if (lowerText.includes('trivia')) triviaBadgesCount++;
+              if (isTrivia) triviaBadgesCount++;
             } else {
               category = 'Quest';
               type = 'lab';
               questsCount++;
             }
 
-            if (!badges.some(b => b.title === text)) {
+            if (!badges.some(b => b.title.toLowerCase().trim() === text.toLowerCase().trim())) {
               badges.push({ title: text, type, category });
             }
           }
